@@ -1346,18 +1346,10 @@ function printLeaderboards() {
   var nowStr=(now.getMonth()+1)+'/'+now.getDate()+'/'+now.getFullYear()+' '+((now.getHours()%12)||12)+':'+String(now.getMinutes()).padStart(2,'0')+' '+(now.getHours()>=12?'PM':'AM');
   var fileUpdStr = (document.getElementById('data-updated')||{}).textContent || '';
 
-  var summaryBar = '<div style="display:flex;gap:12px;margin-bottom:14px">'
-    +'<div style="flex:1;background:#0a1628;color:#fff;border-radius:6px;padding:10px 16px;text-align:center">'
-    +'<div style="font-size:10px;font-weight:700;letter-spacing:1px;opacity:.75;margin-bottom:3px">TOTAL REACHES</div>'
-    +'<div style="font-size:26px;font-weight:900">'+totalReaches.toLocaleString()+'</div></div>'
-    +'<div style="flex:1;background:#1a4fa0;color:#fff;border-radius:6px;padding:10px 16px;text-align:center">'
-    +'<div style="font-size:10px;font-weight:700;letter-spacing:1px;opacity:.75;margin-bottom:3px">ACTIVE-BATCH</div>'
-    +'<div style="font-size:26px;font-weight:900">'+totalBatch.toLocaleString()+'</div></div>'
-    +(totalDisc>0
-      ?'<div style="flex:1;background:#b45309;color:#fff;border-radius:6px;padding:10px 16px;text-align:center">'
-        +'<div style="font-size:10px;font-weight:700;letter-spacing:1px;opacity:.75;margin-bottom:3px">POD PICK</div>'
-        +'<div style="font-size:26px;font-weight:900">'+totalDisc.toLocaleString()+'</div></div>'
-      :'')
+  var summaryBar = '<div style="margin-bottom:14px">'
+    +'<div style="background:#0a1628;color:#fff;border-radius:6px;padding:10px 16px;text-align:center">'
+    +'<div style="font-size:10px;font-weight:700;letter-spacing:1px;opacity:.75;margin-bottom:3px">TOTAL REACHES PICKED</div>'
+    +'<div style="font-size:32px;font-weight:900">'+totalReaches.toLocaleString()+'</div></div>'
     +'</div>';
 
   var printHTML = '<!DOCTYPE html><html><head><meta charset="UTF-8"><title>BBW Leaderboards</title>'
