@@ -847,15 +847,8 @@ function splitCSVLine(line) {
   cols.push(cur);
   return cols;
 }
-var lastPushStamp = '';
-
 function parseCSV(text) {
   var lines=text.replace(/\r\n/g,'\n').replace(/\r/g,'\n').trim().split('\n');
-  // Extract LAST_PUSH stamp if present as first line (strip BOM if present)
-  if(lines.length>0 && lines[0].replace(/^﻿/,'').indexOf('LAST_PUSH=')===0){
-    lastPushStamp = lines[0].replace(/^﻿/,'').replace('LAST_PUSH=','').trim();
-    lines = lines.slice(1);
-  }
   if(lines.length<2) return [];
   var headerLine=lines[0].replace(/^﻿/,'');
   var headers=splitCSVLine(headerLine).map(cleanVal);
@@ -975,12 +968,8 @@ function loadCSV() {
         var b64 = json.content.replace(/\n/g,'');
         var csvText = decodeURIComponent(escape(atob(b64)));
         allData = parseCSV(csvText);
-        if(lastPushStamp){
-          document.getElementById('data-updated').textContent='File updated: '+lastPushStamp;
-        } else {
-          document.getElementById('data-updated').textContent='Checking...';
-          fetchFileTimestamp();
-        }
+        document.getElementById('data-updated').textContent='Checking...';
+        fetchFileTimestamp();
         refresh();
       } catch(e) {
         // Fallback to raw URL if API fails
@@ -1001,12 +990,8 @@ function loadCSVRaw() {
   xhr.onload=function(){
     if(xhr.status===200){
       allData=parseCSV(xhr.responseText);
-      if(lastPushStamp){
-        document.getElementById('data-updated').textContent='File updated: '+lastPushStamp;
-      } else {
-        document.getElementById('data-updated').textContent='Checking...';
-        fetchFileTimestamp();
-      }
+      document.getElementById('data-updated').textContent='Checking...';
+      fetchFileTimestamp();
       refresh();
     } else {
       allData=sampleData;
