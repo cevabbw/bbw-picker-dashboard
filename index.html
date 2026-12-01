@@ -1065,7 +1065,10 @@ function getFiltered() {
   if(currentTab===1&&dateMode==='today'){
     var todayIdx=dates.indexOf(today);
     var prevDate=todayIdx>0?dates[todayIdx-1]:(dates.length>1?dates[dates.length-2]:'');
-    filtered=prevDate?allData.filter(function(r){return r.BusinessDate===prevDate;}):[];
+    if(prevDate){
+      filtered=allData.filter(function(r){return r.BusinessDate===prevDate;});
+    }
+    // if no previous date exists, keep filtered as-is (today's data)
   }
   return filtered.filter(function(r){return shift==='all'||r.Shift===shift;});
 }
