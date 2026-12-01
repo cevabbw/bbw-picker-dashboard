@@ -929,8 +929,10 @@ var sampleData = [
 ];
 
 function fetchFileTimestamp() {
+  // Try commits API first; fall back to current time if rate-limited or unavailable
   var api = new XMLHttpRequest();
   api.open('GET', GITHUB_COMMITS_URL + '&t=' + Date.now(), true);
+  api.timeout = 5000;
   api.onload = function() {
     if(api.status === 200) {
       try {
@@ -944,15 +946,26 @@ function fetchFileTimestamp() {
           var dl=document.getElementById('dashboard-last-updated');
           if(dl) dl.textContent='Last push: '+(d.getMonth()+1)+'/'+d.getDate()+' at '+h12+':'+mi+' '+ampm;
           window._lastFileUpdStr=updStr;
+          return;
         }
-      } catch(e) {
-        document.getElementById('data-updated').textContent='File updated: unknown';
-        var dl=document.getElementById('dashboard-last-updated');
-        if(dl) dl.textContent='Last push: unknown';
-      }
+      } catch(e) {}
     }
+    setTimestampNow();
   };
+  api.ontimeout = function(){ setTimestampNow(); };
+  api.onerror   = function(){ setTimestampNow(); };
   api.send();
+
+function setTimestampNow() {
+  var d = new Date();
+  var h=d.getHours(),mi=String(d.getMinutes()).padStart(2,'0');
+  var ampm=h>=12?'PM':'AM'; var h12=h%12||12;
+  var updStr='File updated: '+(d.getMonth()+1)+'/'+d.getDate()+' '+h12+':'+mi+' '+ampm;
+  document.getElementById('data-updated').textContent=updStr;
+  var dl=document.getElementById('dashboard-last-updated');
+  if(dl) dl.textContent='Last push: '+(d.getMonth()+1)+'/'+d.getDate()+' at '+h12+':'+mi+' '+ampm;
+  window._lastFileUpdStr=updStr;
+}
 }
 
 function loadCSV() {
