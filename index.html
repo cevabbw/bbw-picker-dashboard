@@ -750,8 +750,6 @@ function isOmitted(bnum) {
 }
 
 // ── CSV / DATA ────────────────────────────────────────────────────────────────
-// GitHub API URL — returns latest file instantly (no CDN cache delay)
-// Falls back to raw URL if API limit hit (60 req/hr unauthenticated)
 var CSV_URL = 'https://raw.githubusercontent.com/cevabbw/bbw-picker-dashboard/main/picker_data.csv';
 var GITHUB_COMMITS_URL = 'https://api.github.com/repos/cevabbw/bbw-picker-dashboard/commits?path=picker_data.csv&per_page=1';
 var allData = [];
@@ -847,13 +845,27 @@ function splitCSVLine(line) {
   cols.push(cur);
   return cols;
 }
+function normalizeDateStr(bd) {
+  var monMap={jan:1,feb:2,mar:3,apr:4,may:5,jun:6,jul:7,aug:8,sep:9,oct:10,nov:11,dec:12};
+  var m=bd.match(/^(\d{1,2})-([A-Za-z]{3})-(\d{2,4})$/);
+  if(m){
+    var day=parseInt(m[1],10);
+    var mon=monMap[m[2].toLowerCase()];
+    var yr=parseInt(m[3],10); if(yr<100) yr+=2000;
+    if(mon) return mon+'/'+day+'/'+yr;
+  }
+  return bd;
+}
 function parseCSV(text) {
   var lines=text.replace(/\r\n/g,'\n').replace(/\r/g,'\n').trim().split('\n');
   if(lines.length<2) return [];
-  var headerLine=lines[0].replace(/^﻿/,'');
+  // Skip LAST_PUSH= metadata line if present
+  var startIdx=0;
+  if(lines[0].indexOf('LAST_PUSH=')===0) startIdx=1;
+  var headerLine=lines[startIdx].replace(/^﻿/,'');
   var headers=splitCSVLine(headerLine).map(cleanVal);
   var rows=[];
-  for(var i=1;i<lines.length;i++){
+  for(var i=startIdx+1;i<lines.length;i++){
     var line=lines[i].trim();
     if(!line) continue;
     var cols=splitCSVLine(line);
@@ -863,7 +875,7 @@ function parseCSV(text) {
     if(row['Type']==='Active-Batch Tote') continue;
     var bd=row['BusinessDate']||'';
     if(bd.indexOf(' ')>-1) bd=bd.split(' ')[0];
-    bd=bd.trim();
+    bd=normalizeDateStr(bd.trim());
     var hourVal=parseInt(row['Hour'],10);
     var reachVal=parseInt(row['Reaches'],10);
     if(isNaN(hourVal)||isNaN(reachVal)) continue;
@@ -928,21 +940,9 @@ var sampleData = [
   {BusinessDate:'11/23/2026',Hour:9,Shift:'1st',Type:'Active-Discrete',Reaches:490,Units:2450,PkMSID:'D1108500'}
 ];
 
-function setTimestampNow() {
-  var d = new Date();
-  var h=d.getHours(),mi=String(d.getMinutes()).padStart(2,'0');
-  var ampm=h>=12?'PM':'AM'; var h12=h%12||12;
-  var updStr='File updated: '+(d.getMonth()+1)+'/'+d.getDate()+' '+h12+':'+mi+' '+ampm;
-  document.getElementById('data-updated').textContent=updStr;
-  var dl=document.getElementById('dashboard-last-updated');
-  if(dl) dl.textContent='Last push: '+(d.getMonth()+1)+'/'+d.getDate()+' at '+h12+':'+mi+' '+ampm;
-  window._lastFileUpdStr=updStr;
-}
-
 function fetchFileTimestamp() {
   var api = new XMLHttpRequest();
   api.open('GET', GITHUB_COMMITS_URL + '&t=' + Date.now(), true);
-  api.timeout = 5000;
   api.onload = function() {
     if(api.status === 200) {
       try {
@@ -956,21 +956,20 @@ function fetchFileTimestamp() {
           var dl=document.getElementById('dashboard-last-updated');
           if(dl) dl.textContent='Last push: '+(d.getMonth()+1)+'/'+d.getDate()+' at '+h12+':'+mi+' '+ampm;
           window._lastFileUpdStr=updStr;
-          return;
         }
-      } catch(e) {}
+      } catch(e) {
+        document.getElementById('data-updated').textContent='File updated: unknown';
+        var dl=document.getElementById('dashboard-last-updated');
+        if(dl) dl.textContent='Last push: unknown';
+      }
     }
-    setTimestampNow();
   };
-  api.ontimeout = function(){ setTimestampNow(); };
-  api.onerror   = function(){ setTimestampNow(); };
   api.send();
 }
 
 function loadCSV() {
   var xhr=new XMLHttpRequest();
-  xhr.open('GET', CSV_URL + '?t=' + Date.now(), true);
-  xhr.timeout = 10000;
+  xhr.open('GET',CSV_URL+'?t='+Date.now(),true);
   xhr.onload=function(){
     if(xhr.status===200){
       allData=parseCSV(xhr.responseText);
@@ -988,12 +987,8 @@ function loadCSV() {
     document.getElementById('data-updated').textContent='Sample data';
     refresh();
   };
-  xhr.ontimeout=function(){
-    allData=sampleData;
-    document.getElementById('data-updated').textContent='Sample data';
-    refresh();
-  };
   xhr.send();
+  // Auto-refresh removed — data is pushed manually via script
 }
 
 function getFiltered() {
@@ -1040,10 +1035,7 @@ function getFiltered() {
   if(currentTab===1&&dateMode==='today'){
     var todayIdx=dates.indexOf(today);
     var prevDate=todayIdx>0?dates[todayIdx-1]:(dates.length>1?dates[dates.length-2]:'');
-    if(prevDate){
-      filtered=allData.filter(function(r){return r.BusinessDate===prevDate;});
-    }
-    // if no previous date exists, keep filtered as-is (today's data)
+    filtered=prevDate?allData.filter(function(r){return r.BusinessDate===prevDate;}):[];
   }
   return filtered.filter(function(r){return shift==='all'||r.Shift===shift;});
 }
@@ -1327,30 +1319,17 @@ function printLeaderboards() {
 
   var batchHTML = buildPrintLB(data,'Active-Batch','ACTIVE-BATCH LEADERBOARD','#1a4fa0');
   var discHTML  = buildPrintLB(data,'Active-Discrete','POD PICK LEADERBOARD','#b45309');
-
-  // Total reaches summary
-  var totalBatch    = data.filter(function(r){return r.Type==='Active-Batch';}).reduce(function(s,r){return s+r.Reaches;},0);
-  var totalDisc     = data.filter(function(r){return r.Type==='Active-Discrete';}).reduce(function(s,r){return s+r.Reaches;},0);
-  var totalReaches  = totalBatch + totalDisc;
-
   var now = new Date();
   var nowStr=(now.getMonth()+1)+'/'+now.getDate()+'/'+now.getFullYear()+' '+((now.getHours()%12)||12)+':'+String(now.getMinutes()).padStart(2,'0')+' '+(now.getHours()>=12?'PM':'AM');
   var fileUpdStr = (document.getElementById('data-updated')||{}).textContent || '';
 
-  var summaryBar = '<div style="margin-bottom:14px">'
-    +'<div style="background:#0a1628;color:#fff;border-radius:6px;padding:10px 16px;text-align:center">'
-    +'<div style="font-size:10px;font-weight:700;letter-spacing:1px;opacity:.75;margin-bottom:3px">TOTAL REACHES PICKED</div>'
-    +'<div style="font-size:32px;font-weight:900">'+totalReaches.toLocaleString()+'</div></div>'
-    +'</div>';
-
   var printHTML = '<!DOCTYPE html><html><head><meta charset="UTF-8"><title>BBW Leaderboards</title>'
     +'<style>* { margin:0; padding:0; box-sizing:border-box; } body { font-family:Segoe UI,Arial,sans-serif; background:#fff; padding:16px 20px; } @page { size:landscape; margin:12mm 10mm; }</style>'
     +'</head><body>'
-    +'<div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:12px;padding-bottom:8px;border-bottom:3px solid #c8102e">'
+    +'<div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:14px;padding-bottom:8px;border-bottom:3px solid #c8102e">'
     +'<div><div style="font-size:17px;font-weight:900;color:#0a1628">BBW Warehouse — LTFC Productivity Dashboard</div>'
     +'<div style="font-size:11px;color:#555;margin-top:3px">Picker Leaderboards · '+dateLabel+' · '+fileUpdStr+'</div></div>'
     +'<div style="font-size:11px;color:#888">Printed: '+nowStr+'</div></div>'
-    +summaryBar
     +'<div style="display:flex;gap:16px;align-items:flex-start">'
     +(batchHTML||'<div style="flex:1;color:#999;font-size:12px">No Active-Batch data.</div>')
     +(discHTML||'<div style="flex:1;color:#999;font-size:12px">No POD Pick data.</div>')
