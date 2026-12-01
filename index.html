@@ -969,37 +969,14 @@ function setTimestampNow() {
 }
 
 function loadCSV() {
-  var xhr=new XMLHttpRequest();
-  // Use GitHub Contents API instead of raw URL — no CDN cache delay, updates instantly after push
-  var apiUrl = 'https://api.github.com/repos/cevabbw/bbw-picker-dashboard/contents/picker_data.csv?t=' + Date.now();
-  xhr.open('GET', apiUrl, true);
-  xhr.setRequestHeader('Accept', 'application/vnd.github.v3+json');
-  xhr.onload=function(){
-    if(xhr.status===200){
-      try {
-        var json = JSON.parse(xhr.responseText);
-        var b64 = json.content.replace(/\n/g,'');
-        var csvText = decodeURIComponent(escape(atob(b64)));
-        allData = parseCSV(csvText);
-        document.getElementById('data-updated').textContent='Checking...';
-        fetchFileTimestamp();
-        refresh();
-      } catch(e) {
-        // Fallback to raw URL if API fails
-        loadCSVRaw();
-      }
-    } else {
-      loadCSVRaw();
-    }
-  };
-  xhr.onerror=function(){ loadCSVRaw(); };
-  xhr.send();
+  // Primary: raw URL (fast, reliable, CDN clears within ~5 min of push)
+  loadCSVRaw();
 }
 
 function loadCSVRaw() {
-  // Fallback: raw.githubusercontent.com (may have up to 10 min CDN delay)
   var xhr=new XMLHttpRequest();
   xhr.open('GET', CSV_URL + '?t=' + Date.now(), true);
+  xhr.timeout = 10000;
   xhr.onload=function(){
     if(xhr.status===200){
       allData=parseCSV(xhr.responseText);
@@ -1013,6 +990,11 @@ function loadCSVRaw() {
     }
   };
   xhr.onerror=function(){
+    allData=sampleData;
+    document.getElementById('data-updated').textContent='Sample data';
+    refresh();
+  };
+  xhr.ontimeout=function(){
     allData=sampleData;
     document.getElementById('data-updated').textContent='Sample data';
     refresh();
