@@ -851,9 +851,9 @@ var lastPushStamp = '';
 
 function parseCSV(text) {
   var lines=text.replace(/\r\n/g,'\n').replace(/\r/g,'\n').trim().split('\n');
-  // Extract LAST_PUSH stamp if present as first line
-  if(lines.length>0 && lines[0].indexOf('LAST_PUSH=')=== 0){
-    lastPushStamp = lines[0].replace('LAST_PUSH=','').trim();
+  // Extract LAST_PUSH stamp if present as first line (strip BOM if present)
+  if(lines.length>0 && lines[0].replace(/^﻿/,'').indexOf('LAST_PUSH=')===0){
+    lastPushStamp = lines[0].replace(/^﻿/,'').replace('LAST_PUSH=','').trim();
     lines = lines.slice(1);
   }
   if(lines.length<2) return [];
