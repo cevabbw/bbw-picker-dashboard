@@ -928,8 +928,18 @@ var sampleData = [
   {BusinessDate:'11/23/2026',Hour:9,Shift:'1st',Type:'Active-Discrete',Reaches:490,Units:2450,PkMSID:'D1108500'}
 ];
 
+function setTimestampNow() {
+  var d = new Date();
+  var h=d.getHours(),mi=String(d.getMinutes()).padStart(2,'0');
+  var ampm=h>=12?'PM':'AM'; var h12=h%12||12;
+  var updStr='File updated: '+(d.getMonth()+1)+'/'+d.getDate()+' '+h12+':'+mi+' '+ampm;
+  document.getElementById('data-updated').textContent=updStr;
+  var dl=document.getElementById('dashboard-last-updated');
+  if(dl) dl.textContent='Last push: '+(d.getMonth()+1)+'/'+d.getDate()+' at '+h12+':'+mi+' '+ampm;
+  window._lastFileUpdStr=updStr;
+}
+
 function fetchFileTimestamp() {
-  // Try commits API first; fall back to current time if rate-limited or unavailable
   var api = new XMLHttpRequest();
   api.open('GET', GITHUB_COMMITS_URL + '&t=' + Date.now(), true);
   api.timeout = 5000;
@@ -955,25 +965,9 @@ function fetchFileTimestamp() {
   api.ontimeout = function(){ setTimestampNow(); };
   api.onerror   = function(){ setTimestampNow(); };
   api.send();
-
-function setTimestampNow() {
-  var d = new Date();
-  var h=d.getHours(),mi=String(d.getMinutes()).padStart(2,'0');
-  var ampm=h>=12?'PM':'AM'; var h12=h%12||12;
-  var updStr='File updated: '+(d.getMonth()+1)+'/'+d.getDate()+' '+h12+':'+mi+' '+ampm;
-  document.getElementById('data-updated').textContent=updStr;
-  var dl=document.getElementById('dashboard-last-updated');
-  if(dl) dl.textContent='Last push: '+(d.getMonth()+1)+'/'+d.getDate()+' at '+h12+':'+mi+' '+ampm;
-  window._lastFileUpdStr=updStr;
-}
 }
 
 function loadCSV() {
-  // Primary: raw URL (fast, reliable, CDN clears within ~5 min of push)
-  loadCSVRaw();
-}
-
-function loadCSVRaw() {
   var xhr=new XMLHttpRequest();
   xhr.open('GET', CSV_URL + '?t=' + Date.now(), true);
   xhr.timeout = 10000;
@@ -1000,7 +994,6 @@ function loadCSVRaw() {
     refresh();
   };
   xhr.send();
-  // Auto-refresh removed — data is pushed manually via script
 }
 
 function getFiltered() {
