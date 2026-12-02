@@ -967,7 +967,7 @@ function fetchFileTimestamp() {
   api.send();
 }
 
-function loadCSV() {
+function loadCSVRaw() {
   var xhr=new XMLHttpRequest();
   xhr.open('GET',CSV_URL+'?t='+Date.now(),true);
   xhr.onload=function(){
@@ -988,8 +988,33 @@ function loadCSV() {
     refresh();
   };
   xhr.send();
-  // Auto-refresh removed — data is pushed manually via script
 }
+
+function loadCSV() {
+  // Try GitHub Contents API first (no CDN delay, instant after push)
+  var xhr=new XMLHttpRequest();
+  var apiUrl='https://api.github.com/repos/cevabbw/bbw-picker-dashboard/contents/picker_data.csv?t='+Date.now();
+  xhr.open('GET',apiUrl,true);
+  xhr.setRequestHeader('Accept','application/vnd.github.v3+json');
+  xhr.timeout=8000;
+  xhr.onload=function(){
+    if(xhr.status===200){
+      try{
+        var json=JSON.parse(xhr.responseText);
+        var b64=json.content.replace(/\n/g,'');
+        var csvText=decodeURIComponent(escape(atob(b64)));
+        allData=parseCSV(csvText);
+        document.getElementById('data-updated').textContent='Checking...';
+        fetchFileTimestamp();
+        refresh();
+      } catch(e){ loadCSVRaw(); }
+    } else { loadCSVRaw(); }
+  };
+  xhr.onerror=function(){ loadCSVRaw(); };
+  xhr.ontimeout=function(){ loadCSVRaw(); };
+  xhr.send();
+}
+
 
 function getFiltered() {
   var shift=document.getElementById('shift-filter').value;
