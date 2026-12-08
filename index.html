@@ -856,20 +856,35 @@ function normalizeDateStr(bd) {
   }
   return bd;
 }
+// Known fixed column order when CSV has no header row (exported from Access without headers)
+var FIXED_HEADERS = ['BusinessDate','BusinessDate2','Shift','Hour','Type','Reaches','Units','EmployeeID','PkMSID'];
+
 function parseCSV(text) {
   var lines=text.replace(/\r\n/g,'\n').replace(/\r/g,'\n').trim().split('\n');
   if(lines.length<2) return [];
-  // Skip LAST_PUSH= metadata line if present
+  // Skip LAST_PUSH= metadata line if present (may appear even if stale)
   var startIdx=0;
   if(lines[0].indexOf('LAST_PUSH=')===0) startIdx=1;
   var headerLine=lines[startIdx].replace(/^﻿/,'');
-  var headers=splitCSVLine(headerLine).map(cleanVal);
+  // Detect if the "header" row is actually a data row (no header exported from Access)
+  // A real header row contains text like "BusinessDate" or "Reaches"; a data row starts with a date pattern
+  var firstCols=splitCSVLine(headerLine).map(cleanVal);
+  var looksLikeData = /^\d{1,2}-[A-Za-z]{3}-\d{2,4}$/.test(firstCols[0]) || /^\d{1,2}\/\d{1,2}\/\d{4}$/.test(firstCols[0]);
+  var headers;
+  var dataStartIdx;
+  if(looksLikeData){
+    // No header row — use known fixed column order and start data from startIdx
+    headers = FIXED_HEADERS;
+    dataStartIdx = startIdx;
+  } else {
+    headers = firstCols;
+    dataStartIdx = startIdx+1;
+  }
   var rows=[];
-  for(var i=startIdx+1;i<lines.length;i++){
+  for(var i=dataStartIdx;i<lines.length;i++){
     var line=lines[i].trim();
     if(!line) continue;
     var cols=splitCSVLine(line);
-    if(cols.length<headers.length) continue;
     var row={};
     headers.forEach(function(h,idx){row[h]=cleanVal(cols[idx]||'');});
     if(row['Type']==='Active-Batch Tote') continue;
