@@ -1088,7 +1088,7 @@ function getLastHour(data) {
 // ── KPIs ──────────────────────────────────────────────────────────────────────
 // Active Pickers = unique PkMSIDs NOT omitted
 // Total Reaches  = ALL pickers (including omitted)
-// RPH            = total reaches ÷ sum of distinct hours per picker (ALL pickers)
+// RPH            = ALL reaches ÷ picker-hours of NON-omitted pickers (omitted time excluded, their reaches kept)
 function buildKPIs(data) {
   var omitted = getOmitted();
 
@@ -1099,12 +1099,16 @@ function buildKPIs(data) {
   // Active (non-omitted) count
   var activePickers = Object.keys(allPickers).filter(function(p){ return !omitted[p]; });
 
-  // Total reaches — all pickers
+  // Total reaches — all pickers (omitted reaches still count here)
   var totalR = data.reduce(function(s,r){ return s+r.Reaches; }, 0);
 
-  // Picker-hours: for each picker, count distinct hours they appear in
+  // RPH data set — omitted pickers removed (their reaches AND hours)
+  var rphData = data.filter(function(r){ return !omitted[r.PkMSID]; });
+  var rphReaches = rphData.reduce(function(s,r){ return s+r.Reaches; }, 0);
+
+  // Picker-hours: for each non-omitted picker, count distinct hours they appear in
   var pickerHours = {};
-  data.forEach(function(r){
+  rphData.forEach(function(r){
     if(!pickerHours[r.PkMSID]) pickerHours[r.PkMSID] = {};
     pickerHours[r.PkMSID][r.Hour] = true;
   });
@@ -1121,10 +1125,10 @@ function buildKPIs(data) {
     omittedCount > 0 ? omittedCount+' omitted from count' : 'unique pickers';
 
   document.getElementById('kpi-reaches').textContent = totalR.toLocaleString();
-  // Avg RPH per picker = average of each picker's own RPH
+  // Avg RPH per picker = average of each non-omitted picker's own RPH
   var allPickerIds = Object.keys(pickerHours);
   var pickerReaches = {};
-  data.forEach(function(r){ pickerReaches[r.PkMSID] = (pickerReaches[r.PkMSID]||0) + r.Reaches; });
+  rphData.forEach(function(r){ pickerReaches[r.PkMSID] = (pickerReaches[r.PkMSID]||0) + r.Reaches; });
   var perPickerRPHs = allPickerIds.map(function(p){
     var hrs = Object.keys(pickerHours[p]).length;
     return hrs ? pickerReaches[p] / hrs : 0;
@@ -1135,7 +1139,7 @@ function buildKPIs(data) {
 
   document.getElementById('kpi-avg-hour').textContent = rph.toLocaleString();
   document.getElementById('kpi-avg-sub').textContent =
-    totalPickerHours ? totalR.toLocaleString()+' reaches ÷ '+totalPickerHours+' picker-hrs' : '';
+    totalPickerHours ? totalR.toLocaleString()+' reaches ÷ '+totalPickerHours+' picker-hrs'+(omittedCount>0?' (omitted hrs excluded)':'') : '';
   document.getElementById('kpi-avg-per-picker').textContent =
     avgRPHPerPicker ? 'Avg per picker: '+avgRPHPerPicker+' RPH' : '';
 }
